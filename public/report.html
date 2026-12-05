@@ -27,7 +27,7 @@
     <div class="print-only-header" style="display: none;">
       <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #ea580c; padding-bottom: 8px; margin-bottom: 14px;">
         <div>
-          <h1 style="margin: 0; font-size: 20px; font-weight: 800; color: #000; letter-spacing: 1px;">DAILY REPORT</h1>
+          <h1 id="printDocTitle" style="margin: 0; font-size: 20px; font-weight: 800; color: #000; letter-spacing: 1px;">DEAR : DAILY REPORT</h1>
           <div style="font-size: 11px; color: #555;">Daily Sales & Balance Statement</div>
         </div>
         <div style="text-align: right; font-size: 11px; color: #555;">
@@ -70,6 +70,13 @@
 
       <!-- Report Metadata & Date Selection with Available Dates Calendar -->
       <div class="meta-grid">
+        <div class="meta-item">
+          <label for="rtype">Report Type <span style="color: var(--bad); font-weight: 900;" title="Required">*</span></label>
+          <select id="rtype">
+            <option value="DEAR : DAILY REPORT" selected>DEAR : DAILY REPORT</option>
+            <option value="KL : DAILY REPORT">KL : DAILY REPORT</option>
+          </select>
+        </div>
         <div class="meta-item">
           <label for="rid">Report ID <span style="color: var(--bad); font-weight: 900;" title="Required">*</span></label>
           <input id="rid" placeholder="Enter Report ID" autocomplete="off" required>
@@ -135,6 +142,7 @@
         <span id="status" style="display: none;"></span>
         <button class="ghost" id="btnPrint" type="button" title="Print this report (Ctrl+P)">🖨️ Print</button>
         <button class="ghost" id="btnDownloadPdf" type="button" title="Download report as PDF (Image-matched layout)">📄 Download PDF</button>
+        <button class="ghost" id="btnDownloadImg" type="button" title="Download report as high-resolution PNG image">🖼️ Download Image</button>
         <button class="ghost" id="btnExport" type="button" title="Download as Excel spreadsheet">📥 Export Excel</button>
         <button class="btn-danger btn-sm" id="btnDeleteReport" type="button" style="display: none;" title="Delete this saved report">🗑️ Delete</button>
         <button class="btn" id="save" title="Save changes (Ctrl+S)">💾 Save Report</button>
@@ -145,13 +153,14 @@
     <div class="tbl">
       <table>
         <colgroup>
-          <col style="width: 22%;">
+          <col style="width: 20%;">
           <col style="width: 13%;">
           <col style="width: 13%;">
-          <col style="width: 16%;">
           <col style="width: 14%;">
-          <col style="width: 16%;">
-          <col style="width: 6%;">
+          <col style="width: 14%;">
+          <col style="width: 15%;">
+          <col style="width: 6%;" class="col-actions">
+          <col style="width: 5%;" class="col-actions">
         </colgroup>
         <thead>
           <tr>
@@ -161,7 +170,8 @@
             <th>T.Rate (₹)</th>
             <th>Win (₹)</th>
             <th>Balance (₹)</th>
-            <th></th>
+            <th class="col-actions" style="text-align: center;">Row</th>
+            <th class="col-actions"></th>
           </tr>
         </thead>
         <tbody id="tb"></tbody>
@@ -173,7 +183,8 @@
             <td id="tt" class="num">0.00</td>
             <td id="tw" class="num">0.00</td>
             <td id="tbal" class="num">0.00</td>
-            <td></td>
+            <td class="col-actions"></td>
+            <td class="col-actions"></td>
           </tr>
         </tfoot>
       </table>
@@ -200,8 +211,33 @@
     const f = v => n(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const fInt = v => Math.round(+v || 0).toLocaleString('en-IN');
 
-    // No hardcoded demo data: starts completely empty as requested
-    let rows = [];
+    // Ticket templates for Report Types (1. DEAR : DAILY REPORT, 2. KL : DAILY REPORT)
+    const DEAR_TICKETS = [
+      '1D', '2D', 'RS15', 'RS25', 'RS30', 'RS60', '4 D 25', '4 D 60', '4 D 100',
+      '1D', '2D', 'RS15', 'RS25', 'RS30', 'RS60', '4 D 25', '4 D 60', '4 D 100',
+      '1D', '2D', 'RS15', 'RS25', 'RS30', 'RS60', '4 D 25', '4 D 60', '4 D 100'
+    ];
+
+    const KL_TICKETS = [
+      '1D', '2D', 'RS15', 'RS25', 'RS30', 'RS60', '4 D 25', '4 D 60', '4 D 100'
+    ];
+
+    function getStaticTickets(type) {
+      const t = String(type || $('rtype')?.value || 'DEAR : DAILY REPORT').trim();
+      return t.includes('KL') ? KL_TICKETS : DEAR_TICKETS;
+    }
+
+    function createDefaultRows(type) {
+      const tickets = getStaticTickets(type);
+      return tickets.map(ticket => ({
+        ticket: ticket,
+        rate: '',
+        qty: '',
+        win: ''
+      }));
+    }
+
+    let rows = createDefaultRows();
     let savedReportsCache = [];
     let isViewingSavedReport = false;
     let loadedOriginalId = null;
@@ -311,7 +347,7 @@
       if (rows.length === 0) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="7">
+            <td colspan="8">
               <div class="empty-table-placeholder">
                 <div class="icon">📋</div>
                 <div class="title">No tickets in this report</div>
@@ -338,14 +374,19 @@
           visibleCount++;
         }
 
+        const isStaticTicket = Boolean(r.ticket && getStaticTickets().includes(r.ticket));
         tr.innerHTML = `
-          <td><input data-k="ticket" value="" placeholder="Ticket name"></td>
+          <td><input data-k="ticket" value="" placeholder="Ticket name" ${isStaticTicket ? 'readonly tabindex="-1" style="background: rgba(255,255,255,0.03); cursor: default; font-weight: 600;"' : ''}></td>
           <td><input data-k="rate" type="number" step="any"></td>
           <td><input data-k="qty" type="number" step="any"></td>
           <td><input class="tr" disabled tabindex="-1"></td>
           <td><input data-k="win" type="number" step="any"></td>
           <td><input class="bal" disabled tabindex="-1"></td>
-          <td><button class="del" type="button" title="Delete row">✕</button></td>
+          <td class="row-actions col-actions">
+            <button type="button" class="btn-row-action" data-act="above" title="Add row above">+↑</button>
+            <button type="button" class="btn-row-action" data-act="below" title="Add row below">+↓</button>
+          </td>
+          <td class="col-actions" style="text-align: center;"><button class="del" type="button" title="Delete row">✕</button></td>
         `;
 
         tr.querySelectorAll('input[data-k]').forEach(inp => {
@@ -418,12 +459,43 @@
       dirty();
     });
 
+    // Row Action Buttons: Insert Row Above / Insert Row Below / Delete Row
     $('tb').addEventListener('click', e => {
-      if (!e.target.classList.contains('del')) return;
-      const i = +e.target.closest('tr').dataset.i;
-      rows.splice(i, 1);
+      // 1. Delete Row
+      const delBtn = e.target.closest('.del');
+      if (delBtn) {
+        const tr = delBtn.closest('tr');
+        if (!tr) return;
+        const i = +tr.dataset.i;
+        rows.splice(i, 1);
+        render();
+        dirty();
+        return;
+      }
+
+      // 2. Insert Row Above / Below
+      const btn = e.target.closest('.btn-row-action');
+      if (!btn) return;
+      const act = btn.dataset.act;
+      const tr = btn.closest('tr');
+      if (!tr) return;
+      const i = +tr.dataset.i;
+
+      const newRow = { ticket: '', rate: '', qty: '', win: '' };
+      const targetIndex = act === 'above' ? i : i + 1;
+      rows.splice(targetIndex, 0, newRow);
       render();
       dirty();
+
+      // Focus the newly inserted row's ticket input
+      const targetTr = document.querySelector(`#tb tr[data-i="${targetIndex}"]`);
+      if (targetTr) {
+        const inp = targetTr.querySelector('input[data-k="ticket"]');
+        if (inp) {
+          inp.focus();
+          inp.select?.();
+        }
+      }
     });
 
     // Enter key handling: pressing Enter in the last input box creates a new row
@@ -444,13 +516,16 @@
           // Last row in the table: create a new row!
           $('add').click();
         } else {
-          // Earlier row: move to next row's ticket input
+          // Earlier row: move to next row's rate input if ticket is readonly, or ticket input
           const nextTr = document.querySelector(`#tb tr[data-i="${i + 1}"]`);
           if (nextTr) {
-            const nextInp = nextTr.querySelector('input[data-k="ticket"]');
-            if (nextInp) {
-              nextInp.focus();
-              nextInp.select?.();
+            const ticketInp = nextTr.querySelector('input[data-k="ticket"]');
+            const targetInp = (ticketInp && ticketInp.readOnly)
+              ? nextTr.querySelector('input[data-k="rate"]')
+              : ticketInp;
+            if (targetInp) {
+              targetInp.focus();
+              targetInp.select?.();
             }
           }
         }
@@ -618,7 +693,7 @@
         }
       } else {
         // Only if report was blank with 0 rows
-        rows = [];
+        rows = createDefaultRows();
         render();
         setStatus(`New report mode · ID: ${curId || '(unassigned)'} · Date: ${ymd}`, 'dirty');
       }
@@ -677,6 +752,52 @@
       }
     });
 
+    let currentActiveReportType = 'DEAR : DAILY REPORT';
+
+    $('rtype').addEventListener('change', () => {
+      const selectedType = $('rtype').value;
+      const currentTickets = getStaticTickets(selectedType);
+
+      // Check if user has entered numerical data in existing rows
+      const hasUserData = rows.some(r => (r.rate !== '' && r.rate !== 0) || (r.qty !== '' && r.qty !== 0) || (r.win !== '' && r.win !== 0));
+
+      if (hasUserData) {
+        if (window.Swal) {
+          Swal.fire({
+            title: 'Switch Report Type?',
+            text: `Switching to ${selectedType} will update the template to ${currentTickets.length} rows. Do you want to continue?`,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Yes, switch template',
+            cancelButtonText: 'Keep current data',
+            confirmButtonColor: '#ea580c',
+            background: '#161e33',
+            color: '#f8fafc'
+          }).then(res => {
+            if (res.isConfirmed) {
+              currentActiveReportType = selectedType;
+              rows = createDefaultRows(selectedType);
+              render();
+              dirty();
+            } else {
+              $('rtype').value = currentActiveReportType;
+            }
+          });
+          return;
+        } else {
+          if (!confirm(`Switching to ${selectedType} will update rows. Continue?`)) {
+            $('rtype').value = currentActiveReportType;
+            return;
+          }
+        }
+      }
+
+      currentActiveReportType = selectedType;
+      rows = createDefaultRows(selectedType);
+      render();
+      dirty();
+    });
+
     // --- + NEW REPORT BUTTON WORKFLOW ---
     function initNewReport() {
       closeCalendar();
@@ -684,6 +805,8 @@
       $('rid').value = '';
       $('rname').value = '';
       $('rdate').value = '';
+      $('rtype').value = 'DEAR : DAILY REPORT';
+      currentActiveReportType = 'DEAR : DAILY REPORT';
       $('dateDisplayVal').textContent = 'Select Available Date';
 
       loadedOriginalId = null;
@@ -693,7 +816,7 @@
       $('reportModeTag').textContent = '• New Report (Unsaved)';
       $('reportModeTag').style.color = 'var(--ok)';
       
-      rows = []; // Empty rows
+      rows = createDefaultRows('DEAR : DAILY REPORT'); // Pre-populated static ticket rows
       if ($('tblSearch').value) {
         $('tblSearch').value = '';
       }
@@ -733,6 +856,8 @@
         rows = data.rows;
         $('rid').value = data.id || targetId;
         $('rname').value = data.name || '';
+        $('rtype').value = data.type || 'DEAR : DAILY REPORT';
+        currentActiveReportType = $('rtype').value;
         loadedOriginalId = data.id || targetId;
         loadedOriginalDate = data.date || targetDate;
         isViewingSavedReport = true;
@@ -741,7 +866,9 @@
         $('reportModeTag').style.color = 'var(--pri-hover)';
         setStatus(`Loaded saved report [${loadedOriginalId} · ${loadedOriginalDate}] · Saved at ${new Date(data.savedAt).toLocaleTimeString()}`, 'ok');
       } else {
-        rows = [];
+        $('rtype').value = 'DEAR : DAILY REPORT';
+        currentActiveReportType = 'DEAR : DAILY REPORT';
+        rows = createDefaultRows('DEAR : DAILY REPORT');
         if (targetId) $('rid').value = targetId;
         loadedOriginalId = null;
         loadedOriginalDate = null;
@@ -872,6 +999,7 @@
             id: reportId,
             name: reportName,
             date: date,
+            type: $('rtype').value || 'DEAR : DAILY REPORT',
             rows,
             originalId: loadedOriginalId,
             originalDate: loadedOriginalDate,
@@ -1163,6 +1291,9 @@
         return;
       }
       $('printTimestamp').textContent = new Date().toLocaleString();
+      if ($('printDocTitle')) {
+        $('printDocTitle').textContent = $('rtype')?.value || 'DAILY REPORT';
+      }
       window.print();
     }
     $('btnPrint').onclick = printReport;
@@ -1409,79 +1540,114 @@
         // Format Date to DD.MM.YYYY matching reference image
         const parts = repDate.split('-');
         const formattedDate = parts.length === 3 ? `${parts[2]}.${parts[1]}.${parts[0]}` : repDate;
+        const formattedTime = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true });
 
-        // 1. Solid Orange Header Banner
-        doc.setFillColor(224, 100, 10);
-        doc.rect(startX, 14, width, 9, 'F');
+        // 1. Warm Burnt-Orange Header Banner with Rounded Top Corners
+        doc.setFillColor(192, 86, 33);
+        doc.roundedRect(startX, 14, width, 10, 2.5, 2.5, 'F');
+        doc.rect(startX, 19, width, 5, 'F'); // Square bottom corners
         doc.setTextColor(255, 255, 255);
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(11);
-        doc.text('DAILY REPORT', 105, 20, { align: 'center' });
+        doc.setFontSize(11.5);
+        const reportTitle = String($('rtype')?.value || 'DEAR : DAILY REPORT').trim();
+        doc.text(reportTitle, startX + (width / 2), 20.8, { align: 'center' });
 
         // 2. Metadata Box
         doc.setDrawColor(0, 0, 0);
         doc.setLineWidth(0.35);
-        doc.rect(startX, 23, width, 16);
+        doc.rect(startX, 24, width, 16);
 
         // Internal metadata lines
         doc.setDrawColor(209, 213, 219);
-        doc.line(startX, 31, endX, 31); // horizontal divider
-        doc.line(36, 23, 36, 39);      // vertical div after ID/Name label
-        doc.line(100, 23, 100, 39);     // vertical div after ID/Name value
-        doc.line(148, 23, 148, 39);     // vertical div before Date label
+        doc.line(startX, 32, endX, 32); // horizontal divider
+        doc.line(34, 24, 34, 40);      // vertical div after ID/Name label
+        doc.line(108, 24, 108, 40);     // vertical div after ID/Name value
+        doc.line(130, 24, 130, 40);     // vertical div after Date/Time label
 
         // Metadata Text
-        doc.setTextColor(0, 0, 0);
+        doc.setTextColor(15, 23, 42);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(9.5);
 
-        // Row 1: ID | [repId] | Date
-        doc.text('ID', 25, 28, { align: 'center' });
-        doc.text(String(repId), 40, 28);
-        doc.text('Date', 172, 28, { align: 'center' });
+        // Row 1: ID | [repId] | Date | [formattedDate]
+        doc.text('ID', 24, 29.3, { align: 'center' });
+        doc.text(String(repId), 38, 29.3);
+        doc.text('Date', 119, 29.3, { align: 'center' });
+        doc.text(String(formattedDate), 134, 29.3);
 
-        // Row 2: Name | [repName] | [formattedDate]
-        doc.text('Name', 25, 36, { align: 'center' });
-        doc.text(String(repName), 40, 36);
-        doc.text(String(formattedDate), 172, 36, { align: 'center' });
+        // Row 2: Name | [repName] | Time | [formattedTime]
+        doc.text('Name', 24, 37.3, { align: 'center' });
+        doc.text(String(repName), 38, 37.3);
+        doc.text('Time', 119, 37.3, { align: 'center' });
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.8);
+        doc.text(formattedTime, 134, 37.3);
 
-        // 3. Table Header
-        let curY = 39;
+        // 3. Table Header with Neutral Light Gray Shading
+        let curY = 40;
+        doc.setFillColor(226, 232, 240); // #e2e8f0
+        doc.rect(startX, curY, width, 8, 'F');
         doc.setDrawColor(0, 0, 0);
         doc.setLineWidth(0.35);
-        doc.line(startX, curY, endX, curY);
-        curY += 7.5;
-        doc.line(startX, curY, endX, curY);
+        doc.rect(startX, curY, width, 8);
 
         const cols = [
-          { name: 'Ticket', x: 32, div: 50 },
-          { name: 'Rate', x: 63, div: 76 },
-          { name: 'Qty', x: 89, div: 102 },
-          { name: 'T.Rate', x: 118, div: 134 },
-          { name: 'WIN', x: 149, div: 164 },
-          { name: 'Balance', x: 180, div: 196 }
+          { name: 'Ticket', w: 32, center: startX + 16, div: startX + 32 },
+          { name: 'Rate (₹)', w: 26, center: startX + 32 + 13, div: startX + 58 },
+          { name: 'Qty', w: 24, center: startX + 58 + 12, div: startX + 82 },
+          { name: 'T.Rate (₹)', w: 34, center: startX + 82 + 17, div: startX + 116 },
+          { name: 'WIN (₹)', w: 30, center: startX + 116 + 15, div: startX + 146 },
+          { name: 'Balance (₹)', w: 36, center: startX + 146 + 18, div: endX }
         ];
 
+        // Draw header text and render authentic ₹ symbol without Helvetica (¹) encoding corruption
+        const rupeeCanvas = document.createElement('canvas');
+        rupeeCanvas.width = 64;
+        rupeeCanvas.height = 64;
+        const rcx = rupeeCanvas.getContext('2d');
+        rcx.fillStyle = '#0f172a';
+        rcx.font = 'bold 44px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+        rcx.textAlign = 'center';
+        rcx.textBaseline = 'middle';
+        rcx.fillText('₹', 32, 34);
+        const rupeeDataUrl = rupeeCanvas.toDataURL('image/png');
+
+        function drawPdfHeaderWithRupee(name, centerX, y) {
+          if (!name.includes('(₹)')) {
+            doc.text(name, centerX, y, { align: 'center' });
+            return;
+          }
+          const base = name.replace(' (₹)', '');
+          const leftText = base + ' (';
+          const rightText = ')';
+          const lw = doc.getTextWidth(leftText);
+          const rw = doc.getTextWidth(rightText);
+          const symW = 2.2;
+          const totalW = lw + symW + rw;
+          const sx = centerX - (totalW / 2);
+
+          doc.text(leftText, sx, y);
+          doc.addImage(rupeeDataUrl, 'PNG', sx + lw + 0.1, y - 2.8, symW, 3.2);
+          doc.text(rightText, sx + lw + symW + 0.2, y);
+        }
+
+        doc.setTextColor(15, 23, 42);
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(9);
-        cols.forEach(c => {
-          doc.text(c.name, c.x, curY - 2.5, { align: 'center' });
-          if (c.div < endX) {
+        doc.setFontSize(8.8);
+        cols.forEach((c, idx) => {
+          drawPdfHeaderWithRupee(c.name, c.center, curY + 5.5);
+          if (idx < cols.length - 1) {
             doc.setDrawColor(209, 213, 219);
-            doc.line(c.div, curY - 7.5, c.div, curY);
+            doc.line(c.div, curY, c.div, curY + 8);
           }
         });
+        curY += 8;
 
-        // Outer borders for header
-        doc.setDrawColor(0, 0, 0);
-        doc.line(startX, curY - 7.5, startX, curY);
-        doc.line(endX, curY - 7.5, endX, curY);
-
-        // 4. Table Rows
+        // 4. Table Rows with Alternating Zebra Shading
         let totalQ = 0, totalG = 0, totalW = 0;
         const rowHeight = 6.4;
 
-        rows.forEach(r => {
+        rows.forEach((r, rIdx) => {
           const rate = +r.rate || 0;
           const qty = +r.qty || 0;
           const trat = n(rate * qty);
@@ -1492,79 +1658,123 @@
           totalW += win;
 
           // Check for page overflow
-          if (curY + rowHeight > 280) {
+          if (curY + rowHeight > 275) {
             doc.addPage();
             curY = 20;
           }
 
-          curY += rowHeight;
+          // Alternate zebra shading: #f1f5f9
+          if (rIdx % 2 === 1) {
+            doc.setFillColor(241, 245, 249);
+            doc.rect(startX, curY, width, rowHeight, 'F');
+          }
 
-          // Row text
-          doc.setFont('helvetica', 'normal');
+          // Values
           doc.setFontSize(8.5);
-          doc.setTextColor(0, 0, 0);
 
-          doc.text(String(r.ticket || ''), 32, curY - 2, { align: 'center' });
-          doc.text(formatPdfNum(rate), 63, curY - 2, { align: 'center' });
-          doc.text(formatPdfNum(qty), 89, curY - 2, { align: 'center' });
-          doc.text(formatPdfNum(trat), 118, curY - 2, { align: 'center' });
-          doc.text(formatPdfNum(win), 149, curY - 2, { align: 'center' });
-          doc.text(formatPdfNum(bal), 180, curY - 2, { align: 'center' });
+          // Ticket
+          doc.setFont('helvetica', 'bold');
+          doc.setTextColor(15, 23, 42);
+          doc.text(String(r.ticket || ''), cols[0].center, curY + 4.5, { align: 'center' });
+
+          // Rate
+          doc.setFont('helvetica', 'normal');
+          doc.setTextColor(30, 41, 59);
+          doc.text(rate ? fInt(rate) : '', cols[1].center, curY + 4.5, { align: 'center' });
+
+          // Qty
+          doc.text(qty ? fInt(qty) : '', cols[2].center, curY + 4.5, { align: 'center' });
+
+          // T.Rate
+          doc.text(trat ? f(trat) : '', cols[3].center, curY + 4.5, { align: 'center' });
+
+          // WIN
+          doc.text(win ? f(win) : '', cols[4].center, curY + 4.5, { align: 'center' });
+
+          // Balance (Bold green #15803d or bold red #b91c1c)
+          if (bal < 0) {
+            doc.setTextColor(185, 28, 28);
+            doc.setFont('helvetica', 'bold');
+          } else if (bal > 0) {
+            doc.setTextColor(21, 128, 61); // #15803d
+            doc.setFont('helvetica', 'bold');
+          } else {
+            doc.setTextColor(30, 41, 59);
+            doc.setFont('helvetica', 'normal');
+          }
+          doc.text((trat || win) ? f(bal) : '', cols[5].center, curY + 4.5, { align: 'center' });
 
           // Horizontal row line
-          doc.setDrawColor(215, 220, 225);
+          doc.setDrawColor(226, 232, 240);
           doc.setLineWidth(0.2);
-          doc.line(startX, curY, endX, curY);
+          doc.line(startX, curY + rowHeight, endX, curY + rowHeight);
 
           // Vertical column dividers
-          cols.forEach(c => {
-            if (c.div < endX) {
-              doc.line(c.div, curY - rowHeight, c.div, curY);
+          cols.forEach((c, idx) => {
+            if (idx < cols.length - 1) {
+              doc.line(c.div, curY, c.div, curY + rowHeight);
             }
           });
 
           // Outer borders
           doc.setDrawColor(0, 0, 0);
-          doc.line(startX, curY - rowHeight, startX, curY);
-          doc.line(endX, curY - rowHeight, endX, curY);
+          doc.setLineWidth(0.35);
+          doc.line(startX, curY, startX, curY + rowHeight);
+          doc.line(endX, curY, endX, curY + rowHeight);
+
+          curY += rowHeight;
         });
 
-        // 5. Totals Row
+        // 5. Totals Row with Solid Slate Gray Shading
         const totalBal = totalG - totalW;
-        const totHeight = 7.5;
-        curY += totHeight;
+        const totHeight = 7.8;
 
-        // Double border for totals (thick top line and bottom line)
+        // Background: #cbd5e1
+        doc.setFillColor(203, 213, 225);
+        doc.rect(startX, curY, width, totHeight, 'F');
+
+        // Double solid border
         doc.setDrawColor(0, 0, 0);
-        doc.setLineWidth(0.45);
-        doc.line(startX, curY - totHeight, endX, curY - totHeight);
-        doc.line(startX, curY, endX, curY);
+        doc.setLineWidth(0.4);
+        doc.rect(startX, curY, width, totHeight);
 
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(9.5);
+        doc.setFontSize(9);
         doc.setTextColor(0, 0, 0);
 
-        // 'Total' merged across cols 1 & 2
-        doc.text('Total', 45, curY - 2.5, { align: 'center' });
-        doc.text(formatPdfNum(totalQ), 89, curY - 2.5, { align: 'center' });
-        doc.text(formatPdfNum(totalG), 118, curY - 2.5, { align: 'center' });
-        doc.text(formatPdfNum(totalW), 149, curY - 2.5, { align: 'center' });
-        doc.text(formatPdfNum(totalBal), 180, curY - 2.5, { align: 'center' });
+        // 'TOTAL' merged across cols 1 & 2
+        doc.text('TOTAL', startX + 29, curY + 5.2, { align: 'center' });
+        doc.text(fInt(totalQ), cols[2].center, curY + 5.2, { align: 'center' });
+        doc.text(f(totalG), cols[3].center, curY + 5.2, { align: 'center' });
+        doc.text(f(totalW), cols[4].center, curY + 5.2, { align: 'center' });
+
+        // Balance Total
+        if (totalBal < 0) {
+          doc.setTextColor(185, 28, 28);
+        } else if (totalBal > 0) {
+          doc.setTextColor(21, 128, 61); // #15803d
+        }
+        doc.text(f(totalBal), cols[5].center, curY + 5.2, { align: 'center' });
 
         // Vertical dividers in footer
-        doc.setDrawColor(209, 213, 219);
-        doc.line(76, curY - totHeight, 76, curY);
-        doc.line(102, curY - totHeight, 102, curY);
-        doc.line(134, curY - totHeight, 134, curY);
-        doc.line(164, curY - totHeight, 164, curY);
+        doc.setDrawColor(180, 190, 200);
+        doc.line(cols[1].div, curY, cols[1].div, curY + totHeight);
+        doc.line(cols[2].div, curY, cols[2].div, curY + totHeight);
+        doc.line(cols[3].div, curY, cols[3].div, curY + totHeight);
+        doc.line(cols[4].div, curY, cols[4].div, curY + totHeight);
 
-        // Outer borders for footer
-        doc.setDrawColor(0, 0, 0);
-        doc.line(startX, curY - totHeight, startX, curY);
-        doc.line(endX, curY - totHeight, endX, curY);
+        curY += totHeight;
+
+        // 6. Footer Generation Timestamp Note
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(107, 114, 128);
+        const dateStr = new Date().toLocaleDateString();
+        doc.text(`Daily Report Statement · Generated on ${dateStr}, ${formattedTime}`, endX, curY + 5, { align: 'right' });
 
         // Save PDF
-        const pdfFileName = `Daily_Report_${repId}_${repDate}.pdf`;
+        const typePrefix = reportTitle.includes('KL') ? 'KL' : 'DEAR';
+        const pdfFileName = `Daily_Report_${typePrefix}_${repId}_${repDate}.pdf`;
         doc.save(pdfFileName);
 
         if (window.Swal) {
@@ -1584,6 +1794,372 @@
       }
     }
     $('btnDownloadPdf').onclick = downloadPdf;
+
+    // High-Resolution Image Download (PNG format matching PDF / statement specifications)
+    async function downloadImage() {
+      const repId = String($('rid').value || '').trim();
+      const repName = String($('rname').value || '').trim();
+      const repDate = String($('rdate').value || '').trim();
+
+      if (!repId || !repName || !repDate) {
+        if (window.Swal) {
+          Swal.fire({
+            icon: 'warning',
+            title: 'Report Incomplete',
+            text: 'Please make sure Report ID, Name, and Date are all filled out before downloading Image.',
+            confirmButtonColor: '#ea580c',
+            background: '#161e33',
+            color: '#f8fafc'
+          });
+        } else {
+          alert('Please fill out Report ID, Name, and Date before downloading Image.');
+        }
+        return;
+      }
+
+      if (rows.length === 0) {
+        if (window.Swal) {
+          Swal.fire({
+            icon: 'info',
+            title: 'Empty Report',
+            text: 'Please add at least one row before downloading Image.',
+            confirmButtonColor: '#ea580c',
+            background: '#161e33',
+            color: '#f8fafc'
+          });
+        } else {
+          alert('Please add at least one row before downloading Image.');
+        }
+        return;
+      }
+
+      try {
+        const parts = repDate.split('-');
+        const formattedDate = parts.length === 3 ? `${parts[2]}.${parts[1]}.${parts[0]}` : repDate;
+
+        // Calculate layout geometry
+        const logicalW = 800;
+        const padX = 30;
+        const tableW = logicalW - (padX * 2); // 740px
+        const headerH = 46;
+        const metaH = 68;
+        const thH = 38;
+        const rowH = 30;
+        const totH = 42;
+        const bottomPad = 36;
+        const logicalH = padX + headerH + metaH + thH + (rows.length * rowH) + totH + bottomPad;
+
+        const scale = 2; // 2x retina sharpness
+        const canvas = document.createElement('canvas');
+        canvas.width = logicalW * scale;
+        canvas.height = logicalH * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(scale, scale);
+
+        // 1. Crisp white background
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, logicalW, logicalH);
+
+        const startX = padX;
+        const endX = padX + tableW;
+        let curY = padX;
+
+        // 2. Warm Burnt-Orange Header Banner with Rounded Top Corners
+        const radius = 8;
+        ctx.beginPath();
+        ctx.moveTo(startX + radius, curY);
+        ctx.lineTo(endX - radius, curY);
+        ctx.quadraticCurveTo(endX, curY, endX, curY + radius);
+        ctx.lineTo(endX, curY + headerH);
+        ctx.lineTo(startX, curY + headerH);
+        ctx.lineTo(startX, curY + radius);
+        ctx.quadraticCurveTo(startX, curY, startX + radius, curY);
+        ctx.closePath();
+        ctx.fillStyle = '#c05621'; // Warm burnt orange / terracotta matching photo
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const reportTitle = String($('rtype')?.value || 'DEAR : DAILY REPORT').trim();
+        ctx.fillText(reportTitle, logicalW / 2, curY + (headerH / 2));
+        curY += headerH;
+
+        // 3. Metadata Box
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(startX, curY, tableW, metaH);
+
+        // Divider lines inside metadata
+        ctx.strokeStyle = '#d1d5db';
+        ctx.lineWidth = 0.8;
+        const halfMeta = curY + (metaH / 2);
+        ctx.beginPath();
+        ctx.moveTo(startX, halfMeta);
+        ctx.lineTo(endX, halfMeta);
+        const col1 = startX + 80;
+        const col2 = startX + 380;
+        const col3 = col2 + 90;
+        ctx.moveTo(col1, curY);
+        ctx.lineTo(col1, curY + metaH);
+        ctx.moveTo(col2, curY);
+        ctx.lineTo(col2, curY + metaH);
+        ctx.moveTo(col3, curY);
+        ctx.lineTo(col3, curY + metaH);
+        ctx.stroke();
+
+        // Metadata Text
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+        ctx.textBaseline = 'middle';
+
+        // Row 1: ID & Date
+        ctx.textAlign = 'center';
+        ctx.fillText('ID', startX + 40, curY + (metaH / 4));
+        ctx.textAlign = 'left';
+        ctx.fillText(String(repId), col1 + 14, curY + (metaH / 4));
+
+        ctx.textAlign = 'center';
+        ctx.fillText('Date', col2 + 45, curY + (metaH / 4));
+        ctx.textAlign = 'left';
+        ctx.fillText(String(formattedDate), col3 + 14, curY + (metaH / 4));
+
+        // Row 2: Name & Generated Timestamp
+        const formattedTime = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true });
+        ctx.textAlign = 'center';
+        ctx.fillText('Name', startX + 40, halfMeta + (metaH / 4));
+        ctx.textAlign = 'left';
+        ctx.fillText(String(repName), col1 + 14, halfMeta + (metaH / 4));
+
+        ctx.textAlign = 'center';
+        ctx.fillText('Time', col2 + 45, halfMeta + (metaH / 4));
+        ctx.textAlign = 'left';
+        ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+        ctx.fillText(formattedTime, col3 + 14, halfMeta + (metaH / 4));
+
+        curY += metaH;
+
+        // 4. Table Header with Neutral Light Gray Shading
+        const cols = [
+          { name: 'Ticket', w: 140 },
+          { name: 'Rate (₹)', w: 110 },
+          { name: 'Qty', w: 100 },
+          { name: 'T.Rate (₹)', w: 130 },
+          { name: 'WIN (₹)', w: 120 },
+          { name: 'Balance (₹)', w: 140 }
+        ];
+
+        ctx.fillStyle = '#e2e8f0'; // Clean neutral light slate matching photo
+        ctx.fillRect(startX, curY, tableW, thH);
+
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(startX, curY, tableW, thH);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        let colX = startX;
+        ctx.strokeStyle = '#d1d5db';
+        ctx.lineWidth = 0.8;
+        cols.forEach((col, idx) => {
+          ctx.fillText(col.name, colX + (col.w / 2), curY + (thH / 2));
+          colX += col.w;
+          if (idx < cols.length - 1) {
+            ctx.beginPath();
+            ctx.moveTo(colX, curY);
+            ctx.lineTo(colX, curY + thH);
+            ctx.stroke();
+          }
+        });
+
+        curY += thH;
+
+        // 5. Table Rows with Alternating Zebra Shading
+        let totalQ = 0, totalG = 0, totalW = 0;
+
+        rows.forEach((r, rIdx) => {
+          const rate = +r.rate || 0;
+          const qty = +r.qty || 0;
+          const trat = n(rate * qty);
+          const win = +r.win || 0;
+          const bal = n(trat - win);
+          totalQ += qty;
+          totalG += trat;
+          totalW += win;
+
+          // Alternate row zebra shading: #f1f5f9
+          if (rIdx % 2 === 1) {
+            ctx.fillStyle = '#f1f5f9';
+            ctx.fillRect(startX, curY, tableW, rowH);
+          }
+
+          // Values
+          const values = [
+            String(r.ticket || ''),
+            rate ? fInt(rate) : '',
+            qty ? fInt(qty) : '',
+            trat ? f(trat) : '',
+            win ? f(win) : '',
+            (trat || win) ? f(bal) : ''
+          ];
+
+          let rx = startX;
+          values.forEach((val, cIdx) => {
+            const cw = cols[cIdx].w;
+            if (cIdx === 5 && bal < 0) {
+              ctx.fillStyle = '#b91c1c';
+              ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+            } else if (cIdx === 5 && bal > 0) {
+              ctx.fillStyle = '#15803d'; // Deep vibrant green matching photo
+              ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+            } else if (cIdx === 0) {
+              ctx.fillStyle = '#0f172a';
+              ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+            } else {
+              ctx.fillStyle = '#1e293b';
+              ctx.font = 'normal 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+            }
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(val, rx + (cw / 2), curY + (rowH / 2));
+            rx += cw;
+          });
+
+          // Row Bottom border
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 0.7;
+          ctx.beginPath();
+          ctx.moveTo(startX, curY + rowH);
+          ctx.lineTo(endX, curY + rowH);
+          ctx.stroke();
+
+          // Vertical dividers
+          let vx = startX;
+          ctx.strokeStyle = '#e2e8f0';
+          cols.forEach((col, idx) => {
+            vx += col.w;
+            if (idx < cols.length - 1) {
+              ctx.beginPath();
+              ctx.moveTo(vx, curY);
+              ctx.lineTo(vx, curY + rowH);
+              ctx.stroke();
+            }
+          });
+
+          // Outer side borders
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 1.0;
+          ctx.beginPath();
+          ctx.moveTo(startX, curY);
+          ctx.lineTo(startX, curY + rowH);
+          ctx.moveTo(endX, curY);
+          ctx.lineTo(endX, curY + rowH);
+          ctx.stroke();
+
+          curY += rowH;
+        });
+
+        // 6. Totals Row with Solid Slate Gray Shading
+        const totalBal = totalG - totalW;
+        ctx.fillStyle = '#cbd5e1'; // Solid slate gray matching photo
+        ctx.fillRect(startX, curY, tableW, totH);
+
+        // Top and bottom border
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(startX, curY, tableW, totH);
+
+        ctx.fillStyle = '#000000';
+        ctx.font = 'bold 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+        ctx.textBaseline = 'middle';
+
+        // "TOTAL" merged across ticket & rate (w = 140 + 110 = 250)
+        ctx.textAlign = 'center';
+        ctx.fillText('TOTAL', startX + 125, curY + (totH / 2));
+
+        // Qty total
+        ctx.fillText(fInt(totalQ), startX + 250 + 50, curY + (totH / 2));
+        // T.Rate total
+        ctx.fillText(f(totalG), startX + 350 + 65, curY + (totH / 2));
+        // WIN total
+        ctx.fillText(f(totalW), startX + 480 + 60, curY + (totH / 2));
+        // Balance total
+        if (totalBal < 0) {
+          ctx.fillStyle = '#b91c1c';
+        } else if (totalBal > 0) {
+          ctx.fillStyle = '#15803d'; // Deep vibrant green matching photo
+        }
+        ctx.fillText(f(totalBal), startX + 600 + 70, curY + (totH / 2));
+
+        // Vertical dividers in totals
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 0.8;
+        const totDivs = [startX + 250, startX + 350, startX + 480, startX + 600];
+        totDivs.forEach(dx => {
+          ctx.beginPath();
+          ctx.moveTo(dx, curY);
+          ctx.lineTo(dx, curY + totH);
+          ctx.stroke();
+        });
+
+        curY += totH;
+
+        // 7. Footer Generation Timestamp Note
+        ctx.fillStyle = '#6b7280';
+        ctx.font = '10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(`Daily Report Statement · Generated on ${new Date().toLocaleDateString()}, ${formattedTime}`, endX, curY + 18);
+
+        // Convert to blob and download
+        canvas.toBlob(blob => {
+          if (!blob) {
+            throw new Error('Failed to create image blob');
+          }
+          const typePrefix = reportTitle.includes('KL') ? 'KL' : 'DEAR';
+          const imgFileName = `Daily_Report_${typePrefix}_${repId}_${repDate}.png`;
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(blob);
+          link.download = imgFileName;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+
+          if (window.Swal) {
+            Swal.fire({
+              icon: 'success',
+              title: 'Image Downloaded',
+              text: `${imgFileName} has been downloaded successfully.`,
+              confirmButtonColor: '#ea580c',
+              background: '#161e33',
+              color: '#f8fafc',
+              timer: 2500
+            });
+          }
+        }, 'image/png');
+
+      } catch (err) {
+        console.error('Image generation error:', err);
+        if (window.Swal) {
+          Swal.fire({
+            icon: 'error',
+            title: 'Image Generation Failed',
+            text: err.message || 'An unexpected error occurred while generating the image.',
+            confirmButtonColor: '#ea580c',
+            background: '#161e33',
+            color: '#f8fafc'
+          });
+        } else {
+          alert('Failed to generate image: ' + err.message);
+        }
+      }
+    }
+    $('btnDownloadImg').onclick = downloadImage;
 
     // Logout
     $('out').onclick = async () => {

@@ -397,7 +397,7 @@ label {
 
 .meta-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 14px;
 }
 
@@ -806,6 +806,37 @@ td input.neg {
   background: var(--bad);
 }
 
+.row-actions {
+  text-align: center;
+  white-space: nowrap;
+  padding: 3px 4px !important;
+}
+
+.btn-row-action {
+  background: var(--surface-elevated);
+  color: var(--tx-secondary);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 3px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  margin: 0 1px;
+  transition: all 0.15s ease;
+  line-height: 1.2;
+}
+
+.btn-row-action:hover {
+  background: var(--pri-soft);
+  color: var(--pri-hover);
+  border-color: var(--pri);
+  transform: translateY(-1px);
+}
+
+.btn-row-action:active {
+  transform: translateY(0);
+}
+
 tfoot td {
   position: sticky;
   bottom: 0;
@@ -1098,6 +1129,9 @@ tfoot td.l {
   .stats-grid {
     grid-template-columns: repeat(2, 1fr);
   }
+  .meta-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
   .admin-grid {
     grid-template-columns: 1fr;
   }
@@ -1157,6 +1191,8 @@ tfoot td.l {
   .del,
   .clear-btn,
   .ticket-filter-box,
+  .col-actions,
+  .row-actions,
   #reportModeTag {
     display: none !important;
   }
@@ -1211,13 +1247,15 @@ tfoot td.l {
     font-size: 8pt !important;
     margin-bottom: 2px !important;
   }
-  .meta-grid input {
+  .meta-grid input,
+  .meta-grid select {
     border: none !important;
     background: transparent !important;
     color: #000000 !important;
     font-weight: 700 !important;
     font-size: 11pt !important;
     padding: 0 !important;
+    appearance: none !important;
   }
   .date-display-btn {
     border: none !important;

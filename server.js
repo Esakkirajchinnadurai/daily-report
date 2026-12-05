@@ -143,6 +143,7 @@ http.createServer(async (req, res) => {
           id: reportId,
           name: v.name || '',
           date: reportDate,
+          type: v.type || 'DEAR : DAILY REPORT',
           savedAt: v.savedAt || '',
           user: username,
           rowCount: rows.length,
@@ -230,6 +231,7 @@ http.createServer(async (req, res) => {
         id: reportId,
         date: reportDate,
         name: reportName,
+        type: String(b.type || 'DEAR : DAILY REPORT').trim(),
         user: session.username,
         rows: b.rows.map(r => ({
           ticket: String(r.ticket || ''),
