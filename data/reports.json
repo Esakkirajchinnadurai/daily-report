@@ -3,13 +3,14 @@
     "id": "56846",
     "date": "2026-11-10",
     "name": "109",
+    "type": "DEAR : DAILY REPORT",
     "user": "admin",
     "rows": [
       {
         "ticket": "1d",
-        "rate": 3600,
+        "rate": 10.6,
         "qty": 15,
-        "win": 3500
+        "win": 10.6
       },
       {
         "ticket": "2d",
@@ -24,6 +25,70 @@
         "win": 65523
       }
     ],
-    "savedAt": "2026-11-07T15:29:00.956Z"
+    "savedAt": "2026-12-08T17:09:16.130Z"
+  },
+  "101|2026-12-08": {
+    "id": "101",
+    "date": "2026-12-08",
+    "name": "KL Report",
+    "type": "KL : DAILY REPORT",
+    "user": "admin",
+    "rows": [
+      {
+        "ticket": "1D",
+        "rate": 10.6,
+        "qty": 1,
+        "win": ""
+      },
+      {
+        "ticket": "2D",
+        "rate": 100,
+        "qty": 2,
+        "win": ""
+      },
+      {
+        "ticket": "RS15",
+        "rate": 200,
+        "qty": 2,
+        "win": ""
+      },
+      {
+        "ticket": "RS25",
+        "rate": 300,
+        "qty": 3,
+        "win": ""
+      },
+      {
+        "ticket": "RS30",
+        "rate": 400,
+        "qty": 4,
+        "win": ""
+      },
+      {
+        "ticket": "RS60",
+        "rate": 500,
+        "qty": 5,
+        "win": ""
+      },
+      {
+        "ticket": "4 D 25",
+        "rate": 600,
+        "qty": 6,
+        "win": ""
+      },
+      {
+        "ticket": "4 D 60",
+        "rate": 700,
+        "qty": 7,
+        "win": ""
+      },
+      {
+        "ticket": "4 D 100",
+        "rate": 800,
+        "qty": 8,
+        "win": ""
+      }
+    ],
+    "savedAt": "2026-12-08T17:13:57.091Z"
   }
 }
