@@ -211,6 +211,25 @@
     const f = v => n(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const fInt = v => Math.round(+v || 0).toLocaleString('en-IN');
 
+    // Number formatting preserving exact entered decimals and integers
+    const fRate = v => {
+      if (v === '' || v === null || v === undefined) return '';
+      const num = +v;
+      if (isNaN(num) || num === 0) return '';
+      if (Number.isInteger(num)) return num.toLocaleString('en-IN');
+      const decCount = String(v).includes('.') ? String(v).split('.')[1].length : 2;
+      const minDec = Math.max(2, Math.min(decCount, 4));
+      return num.toLocaleString('en-IN', { minimumFractionDigits: minDec, maximumFractionDigits: 4 });
+    };
+
+    const fQty = v => {
+      if (v === '' || v === null || v === undefined) return '';
+      const num = +v;
+      if (isNaN(num) || num === 0) return '';
+      if (Number.isInteger(num)) return num.toLocaleString('en-IN');
+      return num.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    };
+
     // Ticket templates for Report Types (1. DEAR : DAILY REPORT, 2. KL : DAILY REPORT)
     const DEAR_TICKETS = [
       '1D', '2D', 'RS15', 'RS25', 'RS30', 'RS60', '4 D 25', '4 D 60', '4 D 100',
@@ -288,7 +307,7 @@
       const bal = t - w;
       
       // Update Table Footer
-      if ($('tq')) $('tq').textContent = fInt(q);
+      if ($('tq')) $('tq').textContent = fQty(q);
       if ($('tt')) $('tt').textContent = f(t);
       if ($('tw')) $('tw').textContent = f(w);
       const b = $('tbal');
@@ -298,7 +317,7 @@
       }
 
       // Update Executive Metric Cards
-      if ($('statQty')) $('statQty').textContent = fInt(q);
+      if ($('statQty')) $('statQty').textContent = fQty(q);
       if ($('statGross')) $('statGross').textContent = '₹' + f(t);
       if ($('statWin')) $('statWin').textContent = '₹' + f(w);
       const statBal = $('statBal');
@@ -396,6 +415,13 @@
           const isRowCompletelyEmpty = !r.ticket && (!r.rate || r.rate === '') && (!r.qty || r.qty === '') && (!r.win || r.win === '');
           if (isRowCompletelyEmpty && (val === 0 || val === '0')) {
             val = '';
+          }
+          if (k === 'rate' && val !== '' && val !== null && val !== undefined) {
+            const num = +val;
+            if (!isNaN(num) && num !== 0 && !Number.isInteger(num)) {
+              const decCount = String(val).includes('.') ? String(val).split('.')[1].length : 2;
+              val = num.toFixed(Math.max(2, Math.min(decCount, 4)));
+            }
           }
           inp.value = (val !== undefined && val !== null) ? val : '';
         });
@@ -1320,6 +1346,9 @@
 
       let totalQ = 0, totalG = 0, totalW = 0;
       const rowsXml = rows.map((r, idx) => {
+        const hasRate = r.rate !== '' && r.rate !== null && r.rate !== undefined;
+        const hasQty = r.qty !== '' && r.qty !== null && r.qty !== undefined;
+        const hasWin = r.win !== '' && r.win !== null && r.win !== undefined;
         const rate = +r.rate || 0;
         const qty = +r.qty || 0;
         const trat = n(rate * qty);
@@ -1333,11 +1362,11 @@
       <Row ss:Height="20">
         <Cell ss:StyleID="CellCenter"><Data ss:Type="Number">${idx + 1}</Data></Cell>
         <Cell ss:StyleID="CellLeft"><Data ss:Type="String">${escapeXml(r.ticket || '')}</Data></Cell>
-        <Cell ss:StyleID="CellCurrency"><Data ss:Type="Number">${rate}</Data></Cell>
-        <Cell ss:StyleID="CellNumber"><Data ss:Type="Number">${qty}</Data></Cell>
-        <Cell ss:StyleID="CellCurrency"><Data ss:Type="Number">${trat}</Data></Cell>
-        <Cell ss:StyleID="CellCurrency"><Data ss:Type="Number">${win}</Data></Cell>
-        <Cell ss:StyleID="${bal < 0 ? 'CellNegative' : 'CellCurrency'}"><Data ss:Type="Number">${bal}</Data></Cell>
+        <Cell ss:StyleID="CellCurrency"><Data ss:Type="${hasRate ? 'Number' : 'String'}">${hasRate ? rate : ''}</Data></Cell>
+        <Cell ss:StyleID="CellNumber"><Data ss:Type="${hasQty ? 'Number' : 'String'}">${hasQty ? qty : ''}</Data></Cell>
+        <Cell ss:StyleID="CellCurrency"><Data ss:Type="${(hasRate && hasQty) ? 'Number' : 'String'}">${(hasRate && hasQty) ? trat : ''}</Data></Cell>
+        <Cell ss:StyleID="CellCurrency"><Data ss:Type="${hasWin ? 'Number' : 'String'}">${hasWin ? win : ''}</Data></Cell>
+        <Cell ss:StyleID="${bal < 0 ? 'CellNegative' : 'CellCurrency'}"><Data ss:Type="${(hasRate || hasWin) ? 'Number' : 'String'}">${(hasRate || hasWin) ? bal : ''}</Data></Cell>
       </Row>`;
       }).join('');
 
@@ -1484,11 +1513,6 @@
     $('btnExport').onclick = exportToExcel;
 
     // PDF Download using pure vector jsPDF: guarantees 0% chance of blank page or cropping!
-    function formatPdfNum(v) {
-      const num = +v || 0;
-      return Number.isInteger(num) ? String(num) : +(num.toFixed(2)).toString();
-    }
-
     async function downloadPdf() {
       const repId = String($('rid').value || '').trim();
       const repName = String($('rname').value || '').trim();
@@ -1680,10 +1704,10 @@
           // Rate
           doc.setFont('helvetica', 'normal');
           doc.setTextColor(30, 41, 59);
-          doc.text(rate ? fInt(rate) : '', cols[1].center, curY + 4.5, { align: 'center' });
+          doc.text(fRate(r.rate), cols[1].center, curY + 4.5, { align: 'center' });
 
           // Qty
-          doc.text(qty ? fInt(qty) : '', cols[2].center, curY + 4.5, { align: 'center' });
+          doc.text(fQty(r.qty), cols[2].center, curY + 4.5, { align: 'center' });
 
           // T.Rate
           doc.text(trat ? f(trat) : '', cols[3].center, curY + 4.5, { align: 'center' });
@@ -1744,7 +1768,7 @@
 
         // 'TOTAL' merged across cols 1 & 2
         doc.text('TOTAL', startX + 29, curY + 5.2, { align: 'center' });
-        doc.text(fInt(totalQ), cols[2].center, curY + 5.2, { align: 'center' });
+        doc.text(fQty(totalQ), cols[2].center, curY + 5.2, { align: 'center' });
         doc.text(f(totalG), cols[3].center, curY + 5.2, { align: 'center' });
         doc.text(f(totalW), cols[4].center, curY + 5.2, { align: 'center' });
 
@@ -2000,8 +2024,8 @@
           // Values
           const values = [
             String(r.ticket || ''),
-            rate ? fInt(rate) : '',
-            qty ? fInt(qty) : '',
+            fRate(r.rate),
+            fQty(r.qty),
             trat ? f(trat) : '',
             win ? f(win) : '',
             (trat || win) ? f(bal) : ''
@@ -2083,7 +2107,7 @@
         ctx.fillText('TOTAL', startX + 125, curY + (totH / 2));
 
         // Qty total
-        ctx.fillText(fInt(totalQ), startX + 250 + 50, curY + (totH / 2));
+        ctx.fillText(fQty(totalQ), startX + 250 + 50, curY + (totH / 2));
         // T.Rate total
         ctx.fillText(f(totalG), startX + 350 + 65, curY + (totH / 2));
         // WIN total
